@@ -312,12 +312,13 @@ const leaves=$$('.lf').sort((a,b)=>a.dataset.i-b.dataset.i);
 const TURN=[[.07,.2],[.36,.46],[.58,.68],[.8,.9]];
 const SP=[{n:'Cover',at:0},{n:'Asiaan Tiger Lines',at:.28,id:'sp1'},{n:'Complete Logistics',at:.52,id:'sp2'},{n:'House of Organics',at:.74,id:'sp3'},{n:'Get in touch',at:.96,id:'sp4'}];
 $('#chs').innerHTML=SP.map((x,i)=>'<button data-k="'+i+'" aria-label="'+x.n+'"></button>').join('');
-function goP(p){const max=sc.offsetHeight-innerHeight;scrollTo({top:sc.offsetTop+p*max,behavior:RM?'auto':'smooth'})}
+function goP(p){const max=sc.offsetHeight-innerHeight;scrollTo({top:sc.offsetTop+p*max,behavior:RM?'auto':'smooth'});wake()}
 $$('[data-to]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();const s=SP.find(x=>x.id===b.dataset.to);goP(s.at)}));
 $$('#chs button').forEach(b=>b.addEventListener('click',()=>goP(SP[+b.dataset.k].at)));
 let tp=0,p=0;
 function target(){const max=sc.offsetHeight-innerHeight;tp=cl((scrollY-sc.offsetTop)/max)}
-const t0=performance.now();let pk=0,hov=false;
+const t0=performance.now();let pk=0,hov=false,raf=0;
+function wake(){if(!raf)raf=requestAnimationFrame(loop)}
 const W=(el,k,v)=>{const c=el._c||(el._c={});if(c[k]!==v){c[k]=v;if(k[0]==='-')el.style.setProperty(k,v);else el.style[k]=v}};
 const flr2=$('#flr2'),tt=$('#tt'),tri=$('#tri'),chsB=$$('#chs button'),navB=$$('.nav button'),bcov=$('.bcov');let lastK=-1;
 function draw(){
@@ -325,14 +326,14 @@ function draw(){
  const o=ez(cl((p-.0)/.2));                       /* closed and tilted -> facing you and open */
  const turns=TURN.map(([a,b])=>ez(cl((p-a)/(b-a))));
  /* scale: closed shows one page, open shows the spread (phone: center the active right-hand page) */
- const sClosed=Math.min(vw*(mob?.56:.34)/500,(vh-(mob?400:220))/680);
- const sOpen=mob?Math.min(vw*.84/500,(vh-170)/680):Math.min(vw*.92/1000,(vh-150)/680);
+ const sClosed=Math.max(.18,Math.min(vw*(mob?.56:.34)/500,(vh-(mob?400:220))/680));
+ const sOpen=Math.max(.18,mob?Math.min(vw*.84/500,(vh-170)/680):Math.min(vw*.92/1000,(vh-150)/680));
  const s=mix(sClosed,sOpen,o)*(1-(mob?.04:.09)*Math.sin(Math.PI*ez(cl((p-TURN[0][0])/(TURN[0][1]-TURN[0][0])))));
  /* camera x: centre of the closed cover, then the spread (phone pans between left and right page) */
  let side=1;
  if(mob)side=1;
  const xClosed=(mob?0:vw*.17)/s-250, xOpen=mob?-250*side:0;
-const T0=performance.now()-t0,ie=RM?1:ez(cl((T0-150)/1700)),fl=RM?0:Math.sin(T0/1400)*(1-o);
+const T0=performance.now()-t0,ie=RM?1:ez(cl((T0-150)/1700)),fl=RM?0:Math.sin(T0/1400)*cl((2400-T0)/900)*(1-o);
  const x=mix(xClosed,xOpen,o)*s, y=(1-ie)*vh*.75+fl*8+(mob?mix(vh*.17,0,o):0);
  const rx=mix(16,mob?0:4,o),ry=mix(-30,0,o),rz=mix(4,0,o);
  const tx=(RM||mob?0:-ty0*mix(6,2.5,o))+(1-ie)*-28+fl*1.2,tyy=(RM||mob?0:tx0*mix(8,3,o))+(1-ie)*40;
@@ -361,17 +362,17 @@ const T0=performance.now()-t0,ie=RM?1:ez(cl((T0-150)/1700)),fl=RM?0:Math.sin(T0/
 /* cursor tracker: dot, trailing ring, light that follows, brochure leans toward the cursor */
 const covEl=$('.fc.cov');let mx=-99,my=-99,rx2=-99,ry2=-99,tx0=0,ty0=0,mtx=0,mty=0;const cd=$('#cd'),cr=$('#cr'),glow=$('#glow');
 addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY;cd.style.opacity=cr.style.opacity=1;
- mtx=mx/innerWidth-.5;mty=my/innerHeight-.5;
+ mtx=mx/innerWidth-.5;mty=my/innerHeight-.5;dirty=1;wake();
  cr.classList.toggle('big',!!e.target.closest('a,button'))},{passive:true});
 addEventListener('pointerdown',()=>cr.classList.add('dn'));addEventListener('pointerup',()=>cr.classList.remove('dn'));
 document.addEventListener('mouseleave',()=>{cd.style.opacity=cr.style.opacity=0});
 /* hovering the closed cover lifts it to peek inside */
-cam.addEventListener('pointerenter',()=>hov=true);cam.addEventListener('pointerleave',()=>hov=false);
+cam.addEventListener('pointerenter',()=>{hov=true;dirty=1;wake()});cam.addEventListener('pointerleave',()=>{hov=false;dirty=1;wake()});
 /* drag the closed book to turn it around and see the back cover */
 let spin=0,sv=0,spx=0,svx=0,drag=null,dy0=0,moved=0;
-cam.addEventListener('pointerdown',e=>{if(p>.03||e.button>0)return;e.preventDefault();drag=e.clientX;dy0=e.clientY;moved=0;sv=svx=0;cam.setPointerCapture(e.pointerId);cam.classList.add('grab')});
-cam.addEventListener('pointermove',e=>{if(drag===null)return;const d=e.clientX-drag,dy=e.clientY-dy0;drag=e.clientX;dy0=e.clientY;moved+=Math.abs(d)+Math.abs(dy);spin+=d*.5;spx-=dy*.4;sv=d*.5;svx=-dy*.4});
-const endD=()=>{if(drag===null)return;drag=null;cam.classList.remove('grab')};
+cam.addEventListener('pointerdown',e=>{if(p>.03||e.button>0)return;e.preventDefault();drag=e.clientX;dy0=e.clientY;moved=0;sv=svx=0;cam.setPointerCapture(e.pointerId);cam.classList.add('grab');dirty=1;wake()});
+cam.addEventListener('pointermove',e=>{if(drag===null)return;const d=e.clientX-drag,dy=e.clientY-dy0;drag=e.clientX;dy0=e.clientY;moved+=Math.abs(d)+Math.abs(dy);spin+=d*.5;spx-=dy*.4;sv=d*.5;svx=-dy*.4;dirty=1;wake()});
+const endD=()=>{if(drag===null)return;drag=null;cam.classList.remove('grab');dirty=1;wake()};
 cam.addEventListener('pointerup',endD);cam.addEventListener('pointercancel',endD);
 cam.addEventListener('click',()=>{if(moved>6){moved=0;return}const nz=a=>Math.abs(((a%360)+540)%360-180);if(p<.03&&nz(spin)<15&&nz(spx)<15)goP(SP[1].at)});
 /* tag page parts for the page animations */
@@ -411,15 +412,15 @@ let spr=-1;function setSpread(){const t=TURN.map(([a,b])=>cl((p-a)/(b-a)));let k
  const m=t.findIndex(v=>v>.015&&v<.985);const want=m>=0?100+m:k;if(want===spr)return;spr=want;
  const on=m>=0?FACES[m]:FACES[k];
  $$('.fc').forEach(f=>f.classList.toggle('live',on.includes(f)))}
-function loop(){setSpread();if(spr===0)lv[0][1].classList.toggle('live',pk>.25),lv[1][0].classList.toggle('live',pk>.25);rx2+=(mx-rx2)*.16;ry2+=(my-ry2)*.16;tx0+=(mtx-tx0)*.06;ty0+=(mty-ty0)*.06;
+function loop(){raf=0;setSpread();if(spr===0)lv[0][1].classList.toggle('live',pk>.25),lv[1][0].classList.toggle('live',pk>.25);rx2+=(mx-rx2)*.16;ry2+=(my-ry2)*.16;tx0+=(mtx-tx0)*.06;ty0+=(mty-ty0)*.06;
  W(cd,'transform','translate('+mx+'px,'+my+'px)');W(glow,'transform','translate('+mx+'px,'+my+'px)');W(cr,'transform','translate('+rx2.toFixed(1)+'px,'+ry2.toFixed(1)+'px)');
  if(p<.25){const lx=(32-tx0*110).toFixed(1)+'%',ly=(20-ty0*80).toFixed(1)+'%';W(covEl,'--lx',lx);W(covEl,'--ly',ly);W(bcov,'--lx',lx);W(bcov,'--ly',ly)}
  const d=tp-p;p=RM?tp:p+d*.12;if(Math.abs(d)<.00005)p=tp;
- const busy=Math.abs(d)>.00001||p<.21||drag!==null||Math.abs(sv)+Math.abs(svx)>.01||Math.abs(mtx-tx0)+Math.abs(mty-ty0)>.0005||Object.keys(curls).length||dirty;
- if(busy){dirty=0;draw()}requestAnimationFrame(loop)}
+ const busy=Math.abs(d)>.00001||performance.now()-t0<1900||drag!==null||Math.abs(sv)+Math.abs(svx)>.01||Math.abs(mtx-tx0)+Math.abs(mty-ty0)>.0005||Object.keys(curls).length||dirty;
+ if(busy){dirty=0;draw();wake()}}
 let dirty=1,scEnd=0;const meas=()=>{scEnd=sc.offsetTop+sc.offsetHeight-innerHeight+40};meas();
-addEventListener('scroll',target,{passive:true});addEventListener('resize',()=>{meas();target();dirty=1;draw()});
-target();p=tp;draw();requestAnimationFrame(loop);
+addEventListener('scroll',()=>{target();dirty=1;wake()},{passive:true});addEventListener('resize',()=>{meas();target();dirty=1;wake()});
+ target();p=tp;draw();wake();
 }
 </script>
 </body></html>
